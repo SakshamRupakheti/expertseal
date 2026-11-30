@@ -1,5 +1,13 @@
 # Testing status: 2.0 preview
 
+## Approved installation and live acceptance, November 30
+
+Implementation commit `e56eec7` was pushed to draft PR #1 after user approval. GitHub Actions run [46503942375](https://github.com/SakshamRupakheti/expertseal/actions/runs/46503942375) completed successfully. All 19 package files were copied to the existing unpacked installation and hash-verified; a backup of the previous folder was retained outside Git. The user confirmed clicking Reload in Edge because browser automation cannot operate the internal extensions page.
+
+On Ali Abdaal's public YouTube profile, the credential button and a completed Tavily report were observed. The report showed career/source leads, explicit unverified labels and a Fresh footer. A subsequent click encountered the expected context-invalidated recovery prompt; its Reload this page action restored the tab. Reopening the report then showed Cached with the same timestamp. This demonstrates live source-report display, stale-context recovery and cached reopening. The first report was already open when inspected, so its initial click was not agent-observed. No network-level billing measurement or independent credential verification is claimed. The report was left open for the user.
+
+Remaining: live allowance-settings controls, optional local-companion acceptance after restart, broader institutional attribution and TikTok/X regression checks. The existing provider choice and secrets were preserved. No merge, store release or hosted deployment occurred.
+
 ## November 30 implementation validation
 
 Extension full suite: **73 passed**. Companion full suite: **51 passed**. New coverage includes serialized budget reservations, no refunds after failure, day-change resume, persistent provider cooldowns, partial report reuse, bounded streamed JSON, scoped HTML/microdata links, explicit aliases, source provenance, topic relationships, upstream backoff and summary deduplication. Final targeted checks after minor parser/UI edits are recorded in the development checkpoint.

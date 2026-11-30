@@ -6,7 +6,7 @@ Updated November 30, 2026 (America/Chicago). Read before repeating investigation
 
 The user authorized continued implementation until the usage limit, superseding the earlier phase-by-phase pause. The latest master engineering prompt still requires explicit approval before push, merge, publish, deploy or release. No paid fallback or new broad permissions are authorized. No separate daily Codex meter is exposed; available usage is account-wide, not a task-specific cost.
 
-Work is on `feat/expertseal-2-local-research`. The remote baseline is `b1ceffb`, with draft PR #1 at that head when last checked. All earlier pending source/UI changes were preserved. The installed extension folder and running companion configuration have not been updated by this implementation. A local checkpoint commit may follow this file; inspect `git log -1` and `git status` for its exact state.
+Work is on `feat/expertseal-2-local-research`. The user explicitly approved pushing and installing the tested build. Commit `e56eec7` is pushed to draft PR #1, and GitHub Actions run 46503942375 passed. All 19 packaged files were copied into the existing installed extension folder and hash-verified; the prior folder was backed up outside Git. The user confirmed reloading ExpertSeal. Existing companion configuration was not changed. Inspect `git log -1` for any subsequent documentation-only checkpoint.
 
 ## Completed
 
@@ -30,11 +30,11 @@ Work is on `feat/expertseal-2-local-research`. The remote baseline is `b1ceffb`,
 
 - Broader live creator attribution is not validated. Professor Leonard's biography remains a relevant lead; no exact account connection was established in the prior live investigation. The source exceeded the fetch cap. That cap was not raised without measured justification.
 - SearXNG has previously encountered upstream blocks; do not bypass CAPTCHA/robots or retry aggressively. OpenAlex/ORCID candidates remain unverified without account linkage. ORCID is optional and not live-tested here.
-- New browser settings controls and social-page flows still need acceptance with the updated installed build. No existing API key or private token was read during this implementation.
+- Updated YouTube/Tavily behavior was observed live: a source report marked Fresh, safe page-reload recovery after context invalidation, then Cached reopening with the same report timestamp. This confirms report display and cache behavior, not credential authenticity or provider billing. New allowance settings, broader TikTok/X flows and local-companion changes still need live acceptance. No existing API key or private token was read.
 - The HTML parser intentionally abstains on unfamiliar layouts. The topic vocabulary is narrow and hand-reviewed; it is not a comprehensive educational taxonomy or competence measure.
 - Cloud provider citation membership does not prove claim entailment. Institutional source classification is operator-reviewed; publisher claims are not issuer-authenticated degrees. Direct LinkedIn profile API integration remains unimplemented.
 - Shared Codex five-hour usage was 83% at the start of final review; weekly usage was 29%. This is not attributable solely to this task. No paid provider API or new software installation occurred.
 
 ## Next action
 
-Finish package/diff validation and save a local checkpoint commit. Obtain explicit approval before updating the installed build or pushing this branch. Then run bounded fresh/cached browser acceptance on a known linked creator and an ambiguous creator, recording what was actually observed. Do not claim the full project is finished or publish the synthetic benchmark as real-world accuracy.
+Push/install approval has been carried out; keep PR #1 as a draft preview. Continue bounded acceptance of the allowance settings and optional local companion, then broader creator/site coverage. An Ali Abdaal YouTube report was left open for the user. Do not claim the full project is finished or publish synthetic benchmark results as real-world accuracy. Merge/store release/hosted deployment still require separate approval.
