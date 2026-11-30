@@ -16,6 +16,9 @@ The optional browser permission covers HTTP loopback. Its match pattern cannot e
 
 ## Data on your device
 
+- A local request-allowance ledger stores the UTC day, allowance, reserved units and paused state. It contains no creator names or keys and is not sent to providers. Fresh Tavily checks reserve four units; other providers reserve one check unit. Failed attempts retain reservations. The guard stops before crossing 80% of the configured allowance and requires explicit resume after a day change. It does not measure provider billing or usage outside this extension. Clearing reports does not reset this ledger.
+- The same ledger stores provider cooldown timestamps after quota or rate-limit responses. These survive browser restarts and cannot be bypassed with Resume. No provider response body or secret is stored in the ledger.
+
 - Your selected provider and API keys are saved in `chrome.storage.local` in this browser profile. ExpertSeal does not encrypt the keys and does not promise protection from someone who can access your browser profile or computer.
 - Storage is restricted to trusted extension contexts. Content scripts cannot read settings or API keys through the extension's message interface.
 - Upgrading from the prototype copies existing keys from Chrome Sync into local storage and removes those keys from Sync. Previous copies may already have synced under your browser's rules.

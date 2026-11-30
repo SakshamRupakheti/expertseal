@@ -1,7 +1,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const providers = {
-    local: { link: 'https://github.com/SakshamRupakheti/expertseal', name:'Local companion', description:'Optional service at 127.0.0.1:3210. Uses your SearXNG, public academic records and local Ollama. Paste the pairing token from your private companion configuration. Save requests local network permission; no paid provider fallback.' },
+    local: { link: 'https://github.com/SakshamRupakheti/expertseal', name:'Local companion', description:'Experimental service at 127.0.0.1:3210. Search coverage varies and engines may block or rate-limit requests. Tavily is the recommended research provider. Paste the local pairing token only if using the companion. No automatic provider fallback.' },
     tavily: { link: 'https://app.tavily.com/', name: 'Tavily', description: 'Career, education, publications and social profiles. A fresh report uses up to 4 basic search credits; the free plan includes 1,000 credits/month. Keep pay-as-you-go disabled. No Gemini key needed.' },
     gemini: { link: 'https://aistudio.google.com/app/apikey', name: 'Gemini', description: 'Gemini 2.5 Flash-Lite + Google Search. Free-tier quotas apply; use a project without paid billing for a free test. Google may use free-tier inputs to improve its products.' },
     openai: { link: 'https://platform.openai.com/api-keys', name: 'OpenAI', description: 'GPT-4o Search adapter. Paid API usage, separate from ChatGPT subscriptions. Experimental: not live-tested in this release.' },
@@ -40,7 +40,17 @@
     const ready = saved.configured[saved.provider];
     $('status').textContent = ready ? 'Ready' : 'Key needed'; $('status').classList.toggle('ready', Boolean(ready));
   }
-  async function stats() { const res = await send({ action: 'getCacheStats' }); $('checks').textContent = res.totalVerifications; $('cached').textContent = res.cachedCreators; }
+  async function budgetStatus() {
+    const {budget}=await send({action:'getBudget'});if(!budget)return;
+    $('budget-limit').value=budget.limit;
+    $('budget-status').textContent=`${budget.used} units reserved · stop at ${budget.stopAt} · ${budget.day} UTC${budget.paused ? ' · Paused' : ''}`;
+    const until=budget.cooldowns?.[saved.provider];
+    if(until>Date.now())$('budget-status').textContent+=` · ${saved.provider} cooldown until ${new Date(until).toLocaleString()}`;
+  }
+  async function stats() { const res = await send({ action: 'getCacheStats' }); $('checks').textContent = res.totalVerifications; $('cached').textContent = res.cachedCreators; await budgetStatus(); }
+  for(const id of ['save-budget','resume-budget']) $(id).addEventListener('click',async()=>{
+    try {await send({action:'saveBudget',limit:Number($('budget-limit').value),resume:id==='resume-budget'});await budgetStatus();notice('Research allowance saved.');} catch(e){notice(e.message,true);}
+  });
   function showReport(response) {
     $('result').hidden=false;
     const root=$('result').shadowRoot || $('result').attachShadow({mode:'open'});
@@ -97,7 +107,7 @@
       showReport(response);
       await stats();await history();
     } catch (e) { $('progress').textContent = ''; notice(e.message, true); }
-    finally { researching=false;$('verify').disabled = false; }
+    finally { researching=false;$('verify').disabled = false;await budgetStatus().catch(()=>{}); }
   });
   $('clear-cache').addEventListener('click', async () => { try { await send({ action: 'clearCache' }); await stats();await history(); $('result').hidden = true; notice('Saved reports cleared. Your keys are unchanged.'); } catch (e) { notice(e.message, true); } });
   $('open-tab').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('popup/popup.html') + '?view=full' }));

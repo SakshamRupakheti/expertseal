@@ -2,6 +2,8 @@ import { load } from 'cheerio';
 import { createHash } from 'node:crypto';
 import '../lib/identity.js';
 import {biographyPassages} from './biography.js';
+import {htmlIdentityRecords,linkedNamesAgree,normalizedName} from './identity-links.js';
+import {compareDocumentedFields} from './topic-taxonomy.js';
 const { parseProfileUrl } = globalThis.ExpertSealIdentity;
 export const clean = (v, max = 160) => typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,max) : '';
 const array = v => (Array.isArray(v) ? v : v == null ? [] : [v]).slice(0,30);
@@ -36,7 +38,7 @@ export function parseSource({url,html,sourceType,retrievedAt}) {
       for (const credential of array(node.hasCredential)) if (name(credential)) add('education',name(credential),credential?.recognizedBy, name(credential?.competencyRequired));
       for (const employer of array(node.worksFor)) if (name(employer)) add('experience',name(node.jobTitle) || 'Employment affiliation',employer,name(node.jobTitle));
       for (const role of array(node.hasOccupation)) if (name(role)) add('experience',name(role),role?.occupationLocation,name(role?.occupationalCategory),role?.startDate,role?.endDate);
-      people.push({id:id(url+'|'+people.length),nodeId:typeof node['@id']==='string' ? identifier(node['@id']) : '',name:name(node.name),links,facts:facts.slice(0,20),sourceUrl:url,sourceType,
+      people.push({id:id(url+'|'+people.length),nodeId:typeof node['@id']==='string' ? identifier(node['@id']) : '',name:name(node.name),aliases:array(node.alternateName).map(name).filter(Boolean).slice(0,8),links,facts:facts.slice(0,20),sourceUrl:url,sourceType,
         recordType:'schema.org/Person',path:`Person[${people.length}]`});
     }
     if(array(node['@type']).some(type=>['Article','ScholarlyArticle','SoftwareSourceCode','Book','CreativeWork'].includes(type))) {
@@ -50,19 +52,29 @@ export function parseSource({url,html,sourceType,retrievedAt}) {
     const authored=person.nodeId && array(work.author).some(a=>typeof a?.['@id']==='string' && identifier(a['@id'])===person.nodeId);
     if(authored && name(work) && person.facts.length<20) person.facts.push({type:array(work['@type']).includes('SoftwareSourceCode') ? 'experience' : 'publication',originalWork:true,title:name(work),institution:name(work.publisher),field:name(work.about) || name(work.programmingLanguage),start:date(work.datePublished),end:''});
   }
+  const htmlRecords=htmlIdentityRecords($,url);
+  if(!people.length)for(const record of htmlRecords)people.push({...record,id:id(url+'|html|'+people.length),facts:[],sourceUrl:url,sourceType});
+  else if(people.length===1 && htmlRecords.length===1 && normalizedName(people[0].name)===normalizedName(htmlRecords[0].name)) {
+    const p=people[0],h=htmlRecords[0];
+    p.linkPaths=Object.fromEntries(h.links.map(link=>[link,h.path]));p.linkQuotes=h.linkQuotes;
+    p.links=[...new Set([...p.links,...h.links])].slice(0,30);
+    p.aliases=[...new Set([...p.aliases,...h.aliases])].slice(0,8);
+  }
   return {url,title:clean($('title').text()) || new URL(url).hostname,sourceType,retrievedAt,people,passages:biographyPassages(html)};
 }
 export function resolveIdentity(creator, sources, leads=[]) {
   const matches = sources.flatMap(s=>s.people || []).filter(p=>p.links.some(link=>exactAccount(link,creator.profileUrl)));
-  const names = new Set(matches.map(p=>normalized(p.name)).filter(Boolean));
-  const state = names.size > 1 ? 'conflicting_evidence' : matches.length ? 'matched' : leads.length || sources.length ? 'possible_match' : 'unresolved';
+  const state = matches.length && !linkedNamesAgree(matches) ? 'conflicting_evidence' : matches.length ? 'matched' : leads.length || sources.length ? 'possible_match' : 'unresolved';
   return {state,recordIds:state==='matched' ? matches.map(p=>p.id) : [],evidence:matches.map(p=>({sourceUrl:p.sourceUrl,recordId:p.id,
-    relation:'record_links_exact_account',account:creator.profileUrl,recordPath:p.path,sourceType:p.sourceType})),
+    relation:'record_links_exact_account',account:creator.profileUrl,recordPath:p.linkPaths?.[p.links.find(link=>exactAccount(link,creator.profileUrl))] || p.path,sourceType:p.sourceType,
+    ...(p.linkQuotes?.[p.links.find(link=>exactAccount(link,creator.profileUrl))] ? {quote:p.linkQuotes[p.links.find(link=>exactAccount(link,creator.profileUrl))]} : {}),
+    ...(p.aliases?.length ? {aliases:p.aliases} : {}),
+    ...(sources.find(s=>s.url===p.sourceUrl)?.retrievedAt ? {retrievedAt:sources.find(s=>s.url===p.sourceUrl).retrievedAt} : {})})),
     explanation:state==='matched' ? 'A public professional record explicitly links this account.' : state==='conflicting_evidence' ? 'Directly linked records contain conflicting names. Attribution withheld.' : 'No direct account link established. Name matches are candidates only.'};
 }
 export function extractCredentials(sources, identity) {
   const candidates = sources.flatMap(s=>(s.people || []).flatMap(p=>p.facts.map((fact,i)=>({
-    ...fact,id:id(p.id+'|'+i),url:s.url,sourceType:s.sourceType,recordId:p.id,recordPath:`${p.path}.facts[${i}]`,
+    ...fact,id:id(p.id+'|'+i),url:s.url,sourceType:s.sourceType,recordId:p.id,recordPath:`${p.path}.facts[${i}]`,...(s.retrievedAt ? {retrievedAt:s.retrievedAt} : {}),
     identityEvidence:identity.evidence.filter(e=>e.recordId===p.id),
     status:identity.state==='conflicting_evidence' ? 'conflicting' : identity.recordIds.includes(p.id) ?
       s.sourceType==='institutional' ? 'institutionally_supported' : s.sourceType==='original_work' && fact.originalWork ? 'source_supported' : 'self_reported' : 'unverified_lead'
@@ -76,13 +88,7 @@ export function extractCredentials(sources, identity) {
   return candidates.slice(0,80);
 }
 export function topicRelevance(subject, credentials) {
-  const target = normalized(subject);
-  if (!target || target.length<3) return {state:'insufficient_evidence',credentialIds:[],explanation:'Choose a subject to assess topic fit.'};
-  // Exact field phrase overlap only. No ranking, degree prestige or LLM identity judgment.
-  const relevant = credentials.filter(c=>['institutionally_supported','source_supported'].includes(c.status) &&
-    (' '+normalized(c.field+' '+c.title)+' ').includes(' '+target+' '));
-  return {state:relevant.length ? 'documented_overlap' : 'insufficient_evidence',credentialIds:relevant.map(c=>c.id),
-    explanation:relevant.length ? 'Documented field overlaps the selected subject.' : 'No documented topic overlap established.'};
+  return compareDocumentedFields(subject,credentials);
 }
 export function summaryOptions(identity, credentials, topic) {
   const options=[];

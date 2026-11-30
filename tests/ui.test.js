@@ -176,20 +176,44 @@ test('local report shows four concise statements first and collapses all detaile
   assert.ok([...win.document.querySelectorAll('details')].every(d=>!d.open));assert.equal(win.document.querySelectorAll('script').length,0);
   assert.match(win.document.body.textContent,/Limited mode/);assert.ok(!win.document.querySelector('a[href^="javascript:"]'));win.happyDOM.abort();
 });
+
+test('local summary stays visible and grouped findings expand without attributing leads',()=>{
+  const {win}=windowAt('https://example.test','<div id="report"></div>');
+  const result={creator:{username:'@avery_fixture',profileUrl:'https://x.com/avery_fixture'},provider:'local',timestamp:Date.now(),data:{mode:'expertise',identity:{state:'unresolved',evidence:[],explanation:'Unresolved'},topic:{subject:'math'},statements:[{text:'Identity: Unresolved.',urls:[]}],credentials:[],sources:[],leads:[],limitations:[],summaryMode:'deterministic',sections:[{id:'career',title:'Career experience',sources:[{title:'Avery Reed faculty profile',url:'https://faculty.example/avery',excerpt:'Avery Reed taught mathematics. <script>evil()</script>',label:'faculty.example',match:'Name mentioned, connection unconfirmed'}],candidates:[{title:'Different Person',url:'https://faculty.example/other',excerpt:'Unrelated person',label:'faculty.example',match:'No match'}]}]}};
+  win.ExpertSealReport.render(win.document.getElementById('report'),result);
+  const section=win.document.querySelector('.section');assert.equal(section.tagName,'DETAILS');assert.equal(section.open,false);
+  assert.match(section.querySelector('summary').textContent,/Career experience · 1 source/);section.open=true;
+  assert.match(section.textContent,/Avery Reed taught mathematics/);assert.equal(win.document.querySelectorAll('script').length,0);
+  assert.equal(win.document.querySelector('[aria-label="Expertise summary"]').closest('details'),null);
+  const exported=win.ExpertSealReport.exportText(result);assert.match(exported,/Research lead, not attributed/);assert.ok(!exported.includes('Unrelated person'));win.happyDOM.abort();
+});
 test('selected post hint comes only from the clicked X author article',()=>{
   const {win,roots,messages}=windowAt('https://x.com/home','<article data-testid="tweet"><div data-testid="User-Name"><a href="/avery_fixture"><span>Avery</span></a></div><p data-testid="tweetText">Mechanical engineering</p></article><article data-testid="tweet"><div data-testid="User-Name"><a href="/other_fixture"><span>Other</span></a></div><p data-testid="tweetText">Oncology</p></article>');
   win.eval(read('content/content.js'));roots.get(win.document.querySelector('[data-expertseal-badge]')).querySelector('button').click();
   assert.equal(messages[0].creator.topicHint,'Mechanical engineering');win.happyDOM.abort();
 });
 
+test('new local overview, unique source count and collection limits survive rendering and export',()=>{
+  const {win}=windowAt('https://example.test','<div id="report"></div>');
+  const lead={title:'Faculty biography',url:'https://faculty.example/avery',excerpt:'Unattributed excerpt',label:'faculty.example',match:'Identity unconfirmed'};
+  const result={creator:{username:'@avery_fixture',profileUrl:'https://x.com/avery_fixture'},provider:'local',timestamp:Date.now(),data:{mode:'expertise',identity:{state:'possible_match',evidence:[],explanation:'No link'},topic:{subject:'math'},statements:[{text:'Detailed assessment',urls:[]}],overview:['Identity unresolved.','One source found.','Collection incomplete.','Qualifications unconfirmed.'].map(text=>({text,urls:[]})),outcomes:[{stage:'collection',key:'sources',status:'failed',reason:'too_large',count:0,url:lead.url}],sections:['Career','Education'].map(title=>({title,sources:[lead],candidates:[]})),credentials:[],sources:[],leads:[],limitations:[],summaryMode:'deterministic'}};
+  win.ExpertSealReport.render(win.document.getElementById('report'),result);
+  const brief=win.document.querySelector('[aria-label="Expertise summary"]');assert.equal(brief.children.length,4);assert.equal(brief.closest('details'),null);
+  assert.ok(!brief.textContent.includes('Detailed assessment'));assert.match(win.document.body.textContent,/1 unique source in grouped findings/);
+  assert.match(win.document.body.textContent,/Page exceeded collection size limit/);assert.ok([...win.document.querySelectorAll('details')].every(d=>!d.open));
+  const exported=win.ExpertSealReport.exportText(result);assert.match(exported,/Collection incomplete/);assert.match(exported,/too_large/);win.happyDOM.abort();
+});
+
 test('biography quotations render as text with provenance and survive report export',()=>{
   const {win}=windowAt('https://example.test','<div id="report"></div>');
-  const claim={type:'education',title:'Study history',institution:'',status:'self_reported',evidenceKind:'biography_quote',quote:'I studied engineering at Northbank University. <img src=x onerror=alert(1)>',url:'https://college.example/about/'};
+  const claim={type:'education',title:'Study history',institution:'',status:'self_reported',evidenceKind:'biography_quote',quote:'I studied engineering at Northbank University. <img src=x onerror=alert(1)>',url:'https://college.example/about/',retrievedAt:'2026-11-30T12:00:00Z',recordPath:'main paragraph[1]'};
   const result={creator:{username:'@avery_fixture',profileUrl:'https://x.com/avery_fixture'},provider:'local',timestamp:Date.now(),data:{mode:'expertise',identity:{state:'matched',explanation:'Direct account link.',evidence:[]},topic:{subject:'engineering'},statements:[],credentials:[claim,{...claim,status:'unverified_lead',quote:'Unattributed candidate passage'}],sources:[],leads:[],limitations:[],summaryMode:'deterministic'}};
   win.ExpertSealReport.render(win.document.getElementById('report'),result);
   assert.equal(win.document.querySelector('blockquote').textContent,claim.quote);assert.equal(win.document.querySelectorAll('img,script').length,0);
   assert.match(win.document.body.textContent,/Self-reported/);
   const output=win.ExpertSealReport.exportText(result);assert.match(output,/Source passage: I studied engineering/);assert.ok(!output.includes('Unattributed candidate passage'));
+  assert.match(output,/Retrieved: 2026-11-30T12:00:00Z/);assert.match(output,/Record: main paragraph\[1\]/);
+  assert.match(win.document.body.textContent,/Retrieved: 2026-11-30T12:00:00Z/);
   win.happyDOM.abort();
 });
 test('local permission refusal does not save settings or transmit the token',async()=>{

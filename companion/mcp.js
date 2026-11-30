@@ -9,7 +9,7 @@ export function createResearchServer(config, dependencies) {
   const engine=new ResearchEngine(config,dependencies);
   const server=new McpServer({name:'expertseal-creator-research',version:'2.0.0-preview.1'});
   const session=z.object({researchId:z.string().uuid()}).strict();
-  const outputSchemas={public_profile_discovery:z.object({researchId:z.string().uuid(),leads:z.array(schemas.lead).max(6)}),academic_record_discovery:z.object({leads:z.array(schemas.lead).max(30)}),professional_experience_discovery:z.object({leads:z.array(schemas.lead).max(30)}),identity_matching:schemas.identity,credential_extraction:z.object({credentials:z.array(schemas.credential).max(80)}),topic_relevance:schemas.topic,evidence_summary:schemas.report,research_creator:schemas.report};
+  const outputSchemas={public_profile_discovery:z.object({researchId:z.string().uuid(),leads:z.array(schemas.lead).max(10)}),academic_record_discovery:z.object({leads:z.array(schemas.lead).max(50)}),professional_experience_discovery:z.object({leads:z.array(schemas.lead).max(50)}),identity_matching:schemas.identity,credential_extraction:z.object({credentials:z.array(schemas.credential).max(80)}),topic_relevance:schemas.topic,evidence_summary:schemas.report,research_creator:schemas.report};
   const register=(name,description,inputSchema,run)=>server.registerTool(name,{description,inputSchema,
     outputSchema:z.object({result:outputSchemas[name]}),annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:true}},async args=>{
     try {const result=await run(args);return {content:[{type:'text',text:JSON.stringify(result)}],structuredContent:{result}};}

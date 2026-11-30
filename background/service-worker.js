@@ -1,6 +1,8 @@
 import '../lib/identity.js';
 import { research, CACHE_VERSION, CACHE_TTL } from '../lib/verification.js';
 import { localHealth, localResearch, LOCAL_PERMISSION } from '../lib/local-research.js';
+import {createRequestBudget} from '../lib/request-budget.js';
+const requestBudget=createRequestBudget(chrome.storage.local);
 const { normalizeCreator, platformForHost } = globalThis.ExpertSealIdentity;
 const PROVIDERS = ['tavily', 'gemini', 'openai', 'perplexity', 'local'];
 const KEY_FIELDS = ['apiKey', 'apiKeys', 'geminiApiKey', 'openaiApiKey', 'perplexityApiKey'];
@@ -58,16 +60,21 @@ async function verify(input, refresh = false) {
   if (!refresh) {
     const cached = (await chrome.storage.local.get(id))[id];
     const age = Date.now() - cached?.timestamp;
-    if (cached?.version === CACHE_VERSION && age >= 0 && age < CACHE_TTL) return { ...cached, cached: true };
+    const ttl=cached?.data?.partial ? 15*60*1000 : CACHE_TTL;
+    if (cached?.version === CACHE_VERSION && age >= 0 && age < ttl) return { ...cached, cached: true };
   }
   if (inFlight.has(id)) return inFlight.get(id);
   if (inFlight.size >= 2) throw new Error('Two creator checks are already running. Wait for one to finish.');
   const epoch = cacheEpoch;
   const task = (async () => {
-    const data = provider==='local' ? await localResearch(key,creator,configId) : await research(provider, key, creator);
+    await requestBudget.reserve(provider);
+    let data;
+    try {data = provider==='local' ? await localResearch(key,creator,configId) : await research(provider, key, creator);}
+    catch(error){if(error.cooldownUntil)await requestBudget.cooldown(provider,error.cooldownUntil);throw error;}
+    if(data.cooldownUntil)await requestBudget.cooldown(provider,data.cooldownUntil);
     const result = { data, creator, provider, timestamp: Date.now(), version: CACHE_VERSION, cached: false };
     const countWrite = settingsQueue.then(async () => {
-      if (epoch === cacheEpoch && !data.partial) {
+      if (epoch === cacheEpoch) {
         await chrome.storage.local.set({ [id]: result });
         const all = await chrome.storage.local.get(null);
         const reports = Object.entries(all).filter(([k,v])=>k.startsWith('es_v') && Number.isFinite(v?.timestamp)).sort((a,b)=>b[1].timestamp-a[1].timestamp);
@@ -105,6 +112,8 @@ export async function dispatch(message, sender) {
     return verify(creator, message.refresh === true);
   }
   if (!own) throw new Error('Open the extension settings to perform this action.');
+  if (message.action==='getBudget') return {budget:await requestBudget.status()};
+  if (message.action==='saveBudget') return {budget:await requestBudget.configure(message.limit,message.resume===true)};
   if (message.action === 'getSettings') return { settings: await publicSettings() };
   if (message.action === 'getHistory') {
     const all=await chrome.storage.local.get(null);

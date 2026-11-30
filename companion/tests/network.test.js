@@ -17,8 +17,8 @@ test('bounded transport rejects redirects, large responses and non-JSON endpoint
     else {res.setHeader('Content-Type','text/html');res.end('<p>JSON disabled</p>');}
   });server.listen(0,'127.0.0.1');await once(server,'listening');const base=`http://127.0.0.1:${server.address().port}`;
   try {
-    await assert.rejects(request(base+'/redirect',{local:true}),/redirect/);
-    await assert.rejects(request(base+'/large',{local:true,maxBytes:100}),/large/);
+    await assert.rejects(request(base+'/redirect',{local:true}),{code:'redirect_blocked'});
+    await assert.rejects(request(base+'/large',{local:true,maxBytes:100}),{code:'too_large'});
     await assert.rejects(getJson(base,{local:true}),/JSON/);
     await assert.rejects(request(base),/Unsafe/);
   } finally {server.closeAllConnections();await new Promise(r=>server.close(r));}
@@ -26,7 +26,17 @@ test('bounded transport rejects redirects, large responses and non-JSON endpoint
 test('source collection respects robots denial, unavailable policy, crawl delay and content types',async()=>{
   const policies=[{origin:'https://example.org',type:'institutional'}];
   for(const robots of [{status:200,text:'User-agent: *\nDisallow: /'},{status:403,text:''},{status:200,text:'User-agent: *\nCrawl-delay: 10\nAllow: /'}]) {
-    let calls=0;await assert.rejects(fetchSource('https://example.org/person',policies,null,async()=>{calls++;return robots;}),/disallows|crawl-delay/);assert.equal(calls,1);
+    let calls=0;await assert.rejects(fetchSource('https://example.org/person',policies,null,async()=>{calls++;return robots;}),{code:'policy_blocked'});assert.equal(calls,1);
   }
   let count=0;await assert.rejects(fetchSource('https://example.org/person',policies,null,async()=>++count===1 ? {status:404,text:''} : {status:200,type:'application/pdf',text:'binary'}),/HTML/);
+});
+
+test('upstream rate limit blocks subsequent requests without downloading response bodies',async()=>{
+  let calls=0;
+  const server=http.createServer((req,res)=>{calls++;res.writeHead(429,{'Retry-After':'120'});res.end('untrusted error body');});
+  server.listen(0,'127.0.0.1');await once(server,'listening');const base=`http://127.0.0.1:${server.address().port}`;
+  try {
+    for(let i=0;i<2;i++)await assert.rejects(request(base+'/search',{local:true}),e=>e.code==='rate_limited'&&!e.message.includes('untrusted'));
+    assert.equal(calls,1);
+  } finally {server.closeAllConnections();await new Promise(r=>server.close(r));}
 });

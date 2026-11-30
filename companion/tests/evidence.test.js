@@ -34,7 +34,7 @@ test('university attendance does not invent a degree; absent education is neutra
   assert.equal(statements[1].text,'Education: Not independently confirmed.');assert.match(statements[2].text,/Research Lab/);assert.equal(statements[3].urls.length,1);
 });
 test('unrelated degree does not establish oncology expertise and popularity is ignored',()=>{
-  const r=run(source({followerCount:9000000,award:'Popular creator'}));assert.equal(topicRelevance('oncology',r.credentials).state,'insufficient_evidence');
+  const r=run(source({followerCount:9000000,award:'Popular creator'}));assert.equal(topicRelevance('oncology',r.credentials).state,'documented_other_field');
   assert.ok(!JSON.stringify(r.credentials).includes('9000000'));
 });
 test('contradictory career end dates and inverted intervals are withheld',()=>{

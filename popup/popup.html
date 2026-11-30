@@ -8,7 +8,7 @@
   <section aria-labelledby="setup-heading">
     <div class="section-head"><h2 id="setup-heading">1. Connect your provider</h2><span id="saved-status"></span></div>
     <label for="provider">Research provider</label>
-    <select id="provider"><option value="tavily">Tavily · free source search</option><option value="local">Local open-source research · optional companion</option><option value="gemini">Gemini · free tier available</option><option value="openai">OpenAI · paid API, experimental</option><option value="perplexity">Perplexity · paid API, experimental</option></select>
+    <select id="provider"><option value="tavily">Tavily · recommended source search</option><option value="local">Local research · experimental</option><option value="gemini">Gemini · free tier available</option><option value="openai">OpenAI · paid API, experimental</option><option value="perplexity">Perplexity · paid API, experimental</option></select>
     <p id="provider-description" class="hint"></p>
     <div class="section-head"><label id="key-label" for="api-key">API key</label><a id="key-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Get a Gemini key ↗</a></div>
     <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key here" maxlength="1024">
@@ -35,6 +35,16 @@
     <button id="verify" class="primary wide" type="button">Research credentials ↗</button>
     <p id="progress" class="hint" role="status" aria-live="polite"></p>
     <p class="hint">Or use <strong>Check credentials</strong> beside creators on supported pages. Refresh pages after installing or updating.</p>
+  </section>
+  <section aria-labelledby="budget-heading">
+    <h2 id="budget-heading">Research allowance</h2>
+    <p class="hint">A fresh Tavily check reserves 4 units; another provider reserves 1 check unit. Failed checks still count. This is a local request guard, not your provider balance or a dollar limit.</p>
+    <label for="budget-limit">Daily allowance (5–1000 units)</label>
+    <input id="budget-limit" type="number" min="5" max="1000" step="1" value="100">
+    <p id="budget-status" class="hint" role="status"></p>
+    <button id="save-budget" type="button">Save allowance</button>
+    <button id="resume-budget" type="button">Resume research</button>
+    <p class="hint">Stops before a check would exceed 80%. Each new UTC day requires Resume; saving an allowance does not erase usage. Resume does not bypass provider cooldowns. Cached reports use no units.</p>
   </section>
   <section id="result" hidden aria-label="Research report"></section>
   <section aria-labelledby="history-heading"><div class="section-head"><h2 id="history-heading">Recent reports</h2><button id="reload-history" type="button">Refresh list</button></div><p class="hint">Stored only in this browser for 7 days, up to 50 reports. Opening one uses no API credits.</p><div id="history" aria-live="polite"></div></section>

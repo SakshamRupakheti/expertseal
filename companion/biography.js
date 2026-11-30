@@ -52,7 +52,7 @@ export function biographyCandidates(sources,identity) {
         institution:'',field:'',start:'',end:'',url:source.url,sourceType:source.sourceType,
         recordId:person.id,recordPath:passage.path,identityEvidence:identity.evidence.filter(e=>e.recordId===person.id),
         status:source.sourceType==='institutional' ? 'institutionally_supported' : 'self_reported',
-        evidenceKind:'biography_quote',quote:passage.quote});
+        evidenceKind:'biography_quote',quote:passage.quote,...(source.retrievedAt ? {retrievedAt:source.retrievedAt} : {})});
       if(out.length===8) return out;
     }
   }

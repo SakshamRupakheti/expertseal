@@ -12,7 +12,7 @@ export const configSchema = z.object({
   token:z.string().regex(/^[A-Za-z0-9_-]{32,128}$/),
   searxng:endpoint.default('http://127.0.0.1:8080/'),
   ollama:endpoint.refine(v=>new URL(v).hostname==='127.0.0.1' && new URL(v).protocol==='http:','Ollama must run on loopback.').default('http://127.0.0.1:11434/'),
-  model:z.enum(['qwen3.5:2b','qwen3.5:4b','none']).default('qwen3.5:2b'),
+  model:z.enum(['qwen3.5:2b','qwen3.5:4b','none']).default('none'),
   ollamaDevice:z.enum(['cpu','auto']).default('cpu'),
   sourceOrigins:z.array(z.object({origin:z.string().url().refine(v => new URL(v).origin === v && v.startsWith('https://')), type:z.enum(['institutional','self_reported','original_work'])}).strict()).max(30).default([]),
   openalex:z.boolean().default(true),

@@ -12,7 +12,7 @@ ExpertSeal is a Manifest V3 browser extension for Chrome and Microsoft Edge. It 
 
 Bring your own API key. The extension and its settings run in your browser; AI processing happens at your selected provider. There is no ExpertSeal backend or subscription.
 
-**This feature branch contains the 2.0 local-research preview.** The established provider flows are preserved. The optional companion adds MCP tools, conservative source-based identity handling and four-line expertise summaries. It has automated transport/evidence tests, but the complete live SearXNG-to-browser workflow is not yet verified. See [local setup](docs/LOCAL-RESEARCH.md) and [testing status](docs/TESTING.md). This branch is not a store release.
+**This feature branch contains the experimental 2.0 local-research preview.** Tavily remains the recommended source-search option. The optional companion adds MCP tools, conservative identity handling, four-line overviews and expandable source findings. It distinguishes failed research from empty results; source counts are not confidence scores. Some local flows have user-confirmed browser results, but broader evidence accuracy and the latest overview still need live validation. See [local setup](docs/LOCAL-RESEARCH.md), [testing status](docs/TESTING.md) and the [development checkpoint](docs/DEVELOPMENT_PROGRESS.md). This branch is not a store release.
 
 **Verify the evidence, not someone's popularity.** Local mode does not use follower counts, badges, engagement or institutional prestige. It distinguishes documented qualifications, topic overlap and factual accuracy. Missing evidence does not mean a creator lacks expertise.
 
@@ -73,6 +73,10 @@ The only general permission is `storage`. Content scripts run on the four declar
 Read [PRIVACY.md](PRIVACY.md) for the full data flow and limitations.
 
 ## Development and packaging
+
+Settings include a daily **Research allowance**. Fresh Tavily reports reserve four units; other providers reserve one check unit. The default allowance is 100 units with an 80% stop threshold. Reservations persist after failures; cached reports use none. A new UTC day requires **Resume research**. This local guard is not a provider quota or dollar limit, and cannot control use of your key in other applications.
+
+Quota and rate-limit responses also pause fresh checks for that provider. ExpertSeal honors `Retry-After`, or waits 15 minutes when it is absent (24 hours for Tavily credit-limit responses). Settings show the wait time; Resume does not bypass it. Partial results are saved in history and reused for 15 minutes unless explicitly refreshed. Cloud JSON responses are limited to 512,000 decoded bytes, including model-catalog diagnostics.
 
 Node 22+ is needed only for development checks. Happy DOM is a development dependency; it is not shipped.
 

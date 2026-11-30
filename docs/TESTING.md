@@ -1,5 +1,29 @@
 # Testing status: 2.0 preview
 
+## November 30 implementation validation
+
+Extension full suite: **73 passed**. Companion full suite: **51 passed**. New coverage includes serialized budget reservations, no refunds after failure, day-change resume, persistent provider cooldowns, partial report reuse, bounded streamed JSON, scoped HTML/microdata links, explicit aliases, source provenance, topic relationships, upstream backoff and summary deduplication. Final targeted checks after minor parser/UI edits are recorded in the development checkpoint.
+
+Offline evaluation v2: **19/19 passed**, including positive HTML biography and alias cases plus footer/icon impostors. No observed false identity attribution or unsupported claims in these curated fixtures. These values are not live accuracy estimates. The runner made zero external requests.
+
+Local CPU comparison with installed `qwen3.5:2b`, four synthetic cases per mode: no-model times were 26, 7, 4 and 34 ms; model times were 19,253, 5,118, 1,772 and 27,959 ms. Expected identity/claim counts held in all eight runs. Matched and biography summary ordering required deterministic fallback. Node peak RSS reached 76,972 KiB; this excludes Ollama and is not system peak memory. Retrieval was mocked, so these are inference-path timings rather than real web latency. Following this comparison, unattributed candidates were changed to skip inference entirely; a deterministic regression confirms zero model calls for that case. The live comparison was not repeated merely to generate another timing.
+
+Observed in Edge using `node scripts/preview-report.mjs`: linked record overview, incomplete-search warning, unresolved account overview, collapsed category sections, expanded credential/account evidence and retrieval timestamps. This used the production renderer with synthetic research output, not the installed extension, its provider key or a live creator. The preview tab/server were closed after inspection. Social-page injection, real collection coverage, provider billing/quota behavior and new installed-settings controls still need live acceptance.
+
+No additional model download, dependency install, paid provider request, installed-extension update, push or release was performed. New source collection remains subject to the existing approved-origin, robots, DNS, redirect and byte-limit policies.
+
+## Request allowance validation, November 30, 2026
+
+All 67 extension tests pass after adding a persistent allowance guard. Tests cover concurrent reservations at the 80% threshold, service-worker restart, explicit next-day resume, invalid limits/storage failure, settings-only access, failed provider attempts, cache hits, clear-cache persistence and blocking before network. Companion code remains unchanged from the 39-test M1 run. The packaged runtime includes the new budget module. Browser acceptance of these controls is pending; no live API call was made for this validation. Provider cooldowns and cloud response-size caps remain unfinished.
+
+## M1 validation, November 29, 2026
+
+Typed operational outcomes now distinguish empty successful searches, incomplete engines, unavailable services, unapproved collection, policy blocks, redirects and oversized pages. Partial status no longer depends on error-message wording. Local reports lead with four short statements and offer expandable grouped findings, a unique-URL source count, research coverage and exports. Exact-account attribution rules remain unchanged.
+
+Full regression passed 60 extension and 39 companion tests. After a final UI case and wording adjustment, all 28 UI/adapter and 12 research tests passed; other tests were unchanged (61 extension + 39 companion cases now). Both syntax checks pass. `npm run evaluate` passes 15/15 deterministic offline cases. It requires companion dependencies and uses injected synthetic retrieval/model responses: zero external requests, with fixture identity precision 1.0, false attribution rate 0, credential evidence precision 1.0, unsupported claim rate 0 and positive identity coverage 1.0. These small curated cases do not estimate live population accuracy. Model latency, citation reachability, peak RAM and real provider cost are not measured by this runner. Professor Leonard remains a manual discovery benchmark, not an automatically passed case.
+
+Run `npm run evaluate` from the repository root after installing the existing companion dependencies. CI runs it after the companion tests. The updated package has not been loaded into the user's browser; new UI acceptance is pending. Existing Tavily source retrieval was user-confirmed before this milestone. No provider key was read, no paid request was sent, and no release was published.
+
 ## 2.0 branch validation, November 17, 2026
 
 Baseline commit `403a6e2`: `npm ci`, `npm run check` and all **47 existing tests passed** before implementation. The sandbox initially denied package-network access; the same locked install succeeded with network permission. No dependency audit vulnerabilities were reported.

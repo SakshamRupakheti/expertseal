@@ -34,7 +34,7 @@ A `results` array is required. HTML or HTTP 403 means JSON is unavailable. Fix y
 
 ## 2. Optional local model
 
-Install [Ollama](https://ollama.com/) and pull the requested model:
+New configurations default to `"model": "none"`; retrieval, account linking, source quotations and reports work without a model. Existing explicit model choices are preserved. To opt into local selection, install [Ollama](https://ollama.com/) and pull the requested model:
 
 ```sh
 ollama pull qwen3.5:2b
@@ -99,7 +99,13 @@ An allowlist entry is an operator-reviewed provenance assertion. Do not label a 
 
 Click **Check credentials** on a supported profile or use the manual URL field. Set the subject in settings, or use **Set subject / refine identity** from the report. Public profile context and supported selected-post text are hints, not proof of expertise. A subject must be explicitly selected for topic overlap.
 
-The main report contains identity, education, experience and topic fit. **View evidence** exposes qualifications, authored work, direct identity links, candidate sources and limitations. A `matched` identity means a public Person/ORCID record explicitly links the account, not proof of legal identity. A possible match never attributes credentials. LinkedIn excerpts stay self-reported leads.
+The main report has four concise overview statements and expandable career, education, publication and social findings. **View evidence** exposes qualifications, authored work, direct identity links, candidate sources and typed collection limitations. A `matched` identity means a public professional record explicitly links the account, not proof of legal identity. A possible match never attributes credentials. LinkedIn excerpts stay self-reported leads.
+
+Account links can come from Schema.org Person JSON-LD, Person microdata within main content, public ORCID records, or a narrowly scoped named link such as “Avery Reed’s X profile” on that person's biography page. Generic social icons, footer links, quotations, recommendations and ambiguous multi-person layouts do not qualify. Explicit `alternateName` declarations may reconcile differently named records that already link the exact account; they never attribute an unlinked source. See the upstream [Person](https://schema.org/Person), [sameAs](https://schema.org/sameAs) and [alternateName](https://schema.org/alternateName) definitions. These are publisher assertions, not an authenticated ownership challenge.
+
+Attributed claims retain source URL, record path and retrieval time. Topic comparison uses explicit attributed fields and a small versioned vocabulary (`fields-v1`): direct match, related field, another documented field, or insufficient evidence. Relationships use a bounded parent graph, not a probability or expertise score. An unrelated record does not imply the creator lacks expertise; unknown fields and biography prose do not receive inferred topic labels.
+
+The companion backs off an upstream origin after HTTP 429 or HTTP 503 with Retry-After. This backoff is process-local and resets on companion restart; extension request reservations/cloud cooldowns persist separately. The source byte limit, approved-origin policy, DNS pinning, robots checks and redirect refusal remain in place.
 
 Structured Schema.org Person fields and selected public ORCID sections are supported. University attendance is labeled affiliation, not a degree. Structured authored work requires an explicit author identifier tied to a linked Person record.
 
@@ -121,4 +127,6 @@ This release intentionally has no hosted listener or arbitrary remote extension 
 
 Run `npm ci`, `npm run check`, `npm test`, and `npm run package` at the repository root. Then run `npm ci`, `npm run check`, and `npm test` in `companion`. Tests use synthetic people, mocked public records and real local HTTP/stdio transports. They require permission to open loopback sockets.
 
-`node evaluate-model.js qwen3.5:2b` explicitly calls your running local Ollama with three synthetic cases. It reports model acceptance/fallback, identity state and latency. This opt-in evaluation is not part of the ordinary test suite and does not use real creator data.
+`node evaluate-model.js` runs four synthetic cases without inference. `node evaluate-model.js qwen3.5:2b` compares that baseline with your installed Ollama model. It reports evidence invariants, model calls/failures, elapsed time and Node process peak RSS; RSS does not include Ollama or total machine memory. This opt-in comparison does not use real creator data or web discovery.
+
+For an offline visual check, run `node scripts/preview-report.mjs` from the repository root, then open `http://127.0.0.1:3211/`. The three scenarios use synthetic records and the actual report renderer. No keys, private configuration or provider requests are involved. Stop the server with Ctrl+C; the harness is excluded from extension packages.

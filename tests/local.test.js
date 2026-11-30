@@ -18,3 +18,29 @@ test('uninstalled companion, rejected authorization, invalid response and change
   await assert.rejects(localResearch('secret',creator,'a',async()=>new Response(JSON.stringify({protocol:1,configId:'a',data:{...localData,statements:[]}}))),/invalid evidence/);
   await assert.rejects(localHealth('secret',async()=>new Response('x'.repeat(300000))),/size limit/);
 });
+
+test('local adapter rejects unsafe or oversized grouped findings',async()=>{
+  for(const sections of [[{title:'Career',sources:[{title:'Unsafe',url:'javascript:alert(1)',excerpt:'x'}],candidates:[]}],Array(5).fill({title:'Career',sources:[],candidates:[]})]) {
+    await assert.rejects(localResearch('secret',creator,'a',async()=>new Response(JSON.stringify({protocol:1,configId:'a',data:{...localData,sections}}))),/invalid background sources/);
+  }
+});
+
+test('local adapter validates typed outcomes and compact overview without breaking older reports',async()=>{
+  const send=data=>localResearch('secret',creator,'a',async()=>new Response(JSON.stringify({protocol:1,configId:'a',data})));
+  const outcomes=[{stage:'search',key:'career',status:'partial',reason:'engine_unavailable',count:1}];
+  const overview=Array.from({length:4},()=>({text:'Source claims require review.',urls:['https://college.example/bio']}));
+  assert.deepEqual((await send({...localData,outcomes,overview})).outcomes,outcomes);
+  for(const invalid of [[null],Array(17).fill(outcomes[0]),[{...outcomes[0],count:-1}],[{...outcomes[0],status:'verified'}],[{...outcomes[0],reason:'raw-secret-error'}],[{...outcomes[0],url:'javascript:alert(1)'}]])
+    await assert.rejects(send({...localData,outcomes:invalid}),/invalid research outcomes/);
+  for(const invalid of [[null],overview.slice(1),[{text:'x'.repeat(241),urls:[]},...overview.slice(1)],[{text:'x',urls:['javascript:alert(1)']},...overview.slice(1)]])
+    await assert.rejects(send({...localData,overview:invalid}),/invalid research overview/);
+});
+
+test('local adapter bounds source provenance before rendering it',async()=>{
+  const send=data=>localResearch('secret',creator,'a',async()=>new Response(JSON.stringify({protocol:1,configId:'a',data})));
+  const evidence={sourceUrl:'https://college.example/bio',quote:"Avery Reed's X profile",aliases:['Professor Avery'],retrievedAt:'2026-11-30T12:00:00Z'};
+  assert.equal((await send({...localData,identity:{...localData.identity,evidence:[evidence]}})).identity.evidence[0].aliases[0],'Professor Avery');
+  for(const bad of [{aliases:'bad'},{aliases:[null]},{quote:'x'.repeat(381)},{retrievedAt:'secret-invalid-date'},{sourceUrl:'javascript:alert(1)'}])
+    await assert.rejects(send({...localData,identity:{...localData.identity,evidence:[{...evidence,...bad}]}}),/invalid evidence/);
+  await assert.rejects(send({...localData,credentials:[null]}),/invalid evidence/);
+});
