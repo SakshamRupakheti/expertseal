@@ -12,7 +12,11 @@ ExpertSeal is a Manifest V3 browser extension for Chrome and Microsoft Edge. It 
 
 Bring your own API key. The extension and its settings run in your browser; AI processing happens at your selected provider. There is no ExpertSeal backend or subscription.
 
-**Status: 1.4.2 experimental open-source preview. Live Tavily reports and cached reopening have been verified in Edge on YouTube and TikTok.** All 47 automated tests pass using synthetic responses and page fixtures. Gemini's last live request returned HTTP 404 (model unavailable); its diagnostic patch still awaits retesting. Other platform layouts and the remaining manual flows need further testing. See [testing status](docs/TESTING.md). This is not a Chrome Web Store release.
+**This feature branch contains the experimental 2.0 local-research preview.** Tavily remains the recommended source-search option. The optional companion adds MCP tools, conservative identity handling, four-line overviews and expandable source findings. It distinguishes failed research from empty results; source counts are not confidence scores. Some local flows have user-confirmed browser results, but broader evidence accuracy and the latest overview still need live validation. See [local setup](docs/LOCAL-RESEARCH.md), [testing status](docs/TESTING.md) and the [development checkpoint](docs/DEVELOPMENT_PROGRESS.md). This branch is not a store release.
+
+**Verify the evidence, not someone's popularity.** Local mode does not use follower counts, badges, engagement or institutional prestige. It distinguishes documented qualifications, topic overlap and factual accuracy. Missing evidence does not mean a creator lacks expertise.
+
+Choose **Local open-source research** only after setting up the companion. It is optional, requires no paid model API, and never switches providers automatically. Public-source discovery still uses the internet. The installed 1.4.2 Tavily flows were previously tested live on YouTube and TikTok; that is not a live validation of the new mode.
 
 ## Install locally
 
@@ -64,11 +68,15 @@ Keys are stored in this browser profile using `chrome.storage.local`, restricted
 
 Clicking a research button sends the creator's public URL, name and available bio to the provider you selected. No automatic API calls, telemetry, social-media cookies or private messages are sent. Reports are cached locally for seven days, separately per provider. **Clear reports** removes cached reports; **Remove key** removes the selected key.
 
-The only general permission is `storage`. Content scripts run on the four declared social domains; host permissions allow HTTPS requests to the four provider API domains. There is no `tabs`, `activeTab` or `scripting` permission.
+The only general permission is `storage`. Content scripts run on the four declared social domains; host permissions allow HTTPS requests to the four provider API domains. The local mode requests optional access to `http://127.0.0.1/*` only when selected and saved. Browser match patterns cannot restrict ports; the worker itself fixes the companion port to 3210. There is no `tabs`, `activeTab` or `scripting` permission.
 
 Read [PRIVACY.md](PRIVACY.md) for the full data flow and limitations.
 
 ## Development and packaging
+
+Settings include a daily **Research allowance**. Fresh Tavily reports reserve four units; other providers reserve one check unit. The default allowance is 100 units with an 80% stop threshold. Reservations persist after failures; cached reports use none. A new UTC day requires **Resume research**. This local guard is not a provider quota or dollar limit, and cannot control use of your key in other applications.
+
+Quota and rate-limit responses also pause fresh checks for that provider. ExpertSeal honors `Retry-After`, or waits 15 minutes when it is absent (24 hours for Tavily credit-limit responses). Settings show the wait time; Resume does not bypass it. Partial results are saved in history and reused for 15 minutes unless explicitly refreshed. Cloud JSON responses are limited to 512,000 decoded bytes, including model-catalog diagnostics.
 
 Node 22+ is needed only for development checks. Happy DOM is a development dependency; it is not shipped.
 
@@ -79,7 +87,7 @@ npm test
 npm run package
 ```
 
-The package command produces `dist/expertseal-1.4.2.zip` and an unpacked directory. It includes an explicit runtime file list, the MIT license, README and privacy policy; it excludes credentials, tests, node_modules, archives and Git history.
+The package command produces `dist/expertseal-2.0.0.zip` and an unpacked preview directory. It includes an explicit runtime file list, the MIT license, README, local setup guide and privacy policy; it excludes credentials, tests, node_modules, companion runtime and Git history. Install companion dependencies separately from `companion/`; see [local setup](docs/LOCAL-RESEARCH.md).
 
 See [architecture](ARCHITECTURE.md), [contributing](CONTRIBUTING.md), [testing](docs/TESTING.md), and [changes](CHANGELOG.md). The [original context archive](docs/PROJECT_CONTEXT_ARCHIVE.md) and [initial review](docs/PUBLICATION_REVIEW.md) are historical records, not current feature claims.
 

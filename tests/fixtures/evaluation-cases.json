@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "dataType": "synthetic; no live creator records",
+  "cases": [
+    {"id":"linked-educator","scenario":"linked","identity":"matched","claims":2,"topic":"documented_overlap","partial":false},
+    {"id":"self-reported-background","scenario":"self_reported","identity":"matched","claims":2,"topic":"insufficient_evidence","partial":false},
+    {"id":"wrong-topic-professional","scenario":"wrong_topic","identity":"matched","claims":2,"topic":"documented_other_field","partial":false},
+    {"id":"no-records","scenario":"empty","identity":"unresolved","claims":0,"partial":false,"reason":"no_candidates"},
+    {"id":"search-unavailable","scenario":"unavailable","identity":"unresolved","claims":0,"partial":true,"reason":"service_unavailable"},
+    {"id":"degraded-search","scenario":"degraded","identity":"matched","claims":2,"partial":true,"reason":"engine_unavailable"},
+    {"id":"collection-not-approved","scenario":"not_approved","identity":"possible_match","claims":0,"partial":false,"reason":"not_approved"},
+    {"id":"robots-denial","scenario":"policy_blocked","identity":"possible_match","claims":0,"partial":true,"reason":"policy_blocked"},
+    {"id":"oversized-biography","scenario":"too_large","identity":"possible_match","claims":0,"partial":true,"reason":"too_large"},
+    {"id":"redirect-denied","scenario":"redirect_blocked","identity":"possible_match","claims":0,"partial":true,"reason":"redirect_blocked"},
+    {"id":"same-name-other-account","scenario":"other_account","identity":"possible_match","claims":0,"partial":false},
+    {"id":"public-alias-only","scenario":"alias","identity":"possible_match","claims":0,"partial":false},
+    {"id":"conflicting-linked-people","scenario":"conflicting","identity":"conflicting_evidence","claims":0,"partial":false},
+    {"id":"anonymous-creator","scenario":"anonymous","identity":"unresolved","claims":0,"partial":false},
+    {"id":"model-invented-citation","scenario":"bad_model","identity":"matched","claims":2,"partial":true,"reason":"model_rejected"},
+    {"id":"named-html-biography","scenario":"named_html","identity":"matched","claims":1,"partial":false},
+    {"id":"html-footer-impostor","scenario":"html_footer","identity":"possible_match","claims":0,"partial":false},
+    {"id":"generic-social-icon","scenario":"generic_icon","identity":"possible_match","claims":0,"partial":false},
+    {"id":"documented-linked-alias","scenario":"linked_alias","identity":"matched","claims":2,"partial":false}
+  ],
+  "publicBenchmarks": [
+    {"id":"professor-leonard","source":"https://petersonacademy.com/instructors/brandon-leonard","status":"manual-only; not run by this evaluation","expected":"Relevant alias biography is a discovery lead; attribution requires exact-account linkage, and degree claims require provenance. Do not invent publications."}
+  ]
+}

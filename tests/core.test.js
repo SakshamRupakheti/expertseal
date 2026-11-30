@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import '../lib/identity.js';
 import { extractJson, normalizeReport, requestFor, research, decodeResponse, buildDossier } from '../lib/verification.js';
 const { parseProfileUrl, safeUrl, normalizeCreator } = globalThis.ExpertSealIdentity;
+const jsonResponse=data=>new Response(JSON.stringify(data),{headers:{'content-type':'application/json'}});
 test('Tavily makes four focused searches and never verifies credentials', async () => {
   let calls = 0;
   const report = await research('tavily', 'unit-test-key', {displayName:'Ada',profileUrl:'https://x.com/ada',bio:'private fixture not sent'}, async (url, init) => {
@@ -13,10 +14,10 @@ test('Tavily makes four focused searches and never verifies credentials', async 
     assert.equal(body.search_depth, 'basic'); assert.equal(body.auto_parameters, false);
     assert.equal(body.include_answer, false); assert.equal(body.max_results, 5);
     assert.ok(!init.body.includes('private fixture'));
-    return {ok:true,json:async()=>({answer:'Verified professor!',results:[null,
+    return jsonResponse({answer:'Verified professor!',results:[null,
       {title:'Unsafe',url:'javascript:alert(1)'},
       {title:'Faculty',url:'https://example.edu/ada',content:'<script>bad()</script>'},
-      {title:'Duplicate',url:'https://example.edu/ada'}]})};
+      {title:'Duplicate',url:'https://example.edu/ada'}]});
   });
   assert.equal(calls, 4); assert.equal(report.mode, 'dossier'); assert.equal(report.status, 'inconclusive');
   assert.equal(report.identityMatched, false); assert.deepEqual(report.credentials, []);
@@ -24,8 +25,8 @@ test('Tavily makes four focused searches and never verifies credentials', async 
   assert.ok(!report.summary.includes('professor'));
 });
 test('Tavily handles empty results, malformed payloads and quota without fallback', async () => {
-  assert.equal((await research('tavily','unit-test-key',{},async()=>({ok:true,json:async()=>({results:[]})}))).sources.length,0);
-  await assert.rejects(research('tavily','unit-test-key',{},async()=>({ok:true,json:async()=>({})})), /unreadable/);
+  assert.equal((await research('tavily','unit-test-key',{},async()=>jsonResponse({results:[]}))).sources.length,0);
+  await assert.rejects(research('tavily','unit-test-key',{},async()=>jsonResponse({})), /unreadable/);
   for (const status of [432,433]) {
     let calls=0;
     await assert.rejects(research('tavily','unit-test-key',{},async()=>{calls++;return {ok:false,status};}), /quota/);
@@ -85,11 +86,11 @@ test('404 diagnostics list model IDs without retrying generation or exposing pro
   const calls = [];
   await assert.rejects(research('gemini', 'unit-test-key', {}, async (url, init) => {
     calls.push({url, init});
-    return calls.length === 1 ? {ok:false,status:404} : {ok:true,json:async()=>({models:[
+    return calls.length === 1 ? {ok:false,status:404} : jsonResponse({models:[
       {name:'models/gemini-test-lite',supportedGenerationMethods:['generateContent']},
       {name:'secret <html>',supportedGenerationMethods:['generateContent']},
       {name:'models/gemini-embedding',supportedGenerationMethods:['embedContent']}
-    ]})};
+    ]});
   }), error => /gemini-test-lite/.test(error.message) && !/secret|embedding/.test(error.message) && /No model switch/.test(error.message));
   assert.equal(calls.length, 2);
   assert.match(calls[1].url, /\/models\?pageSize=1000$/);
@@ -110,7 +111,7 @@ test('successful provider call reaches a sourced report through the complete ada
   let sent;
   const report=await research('gemini','unit-test-key',{profileUrl:'https://x.com/ada'},async(url,init)=>{
     sent={url,init};
-    return {ok:true,async json(){return {candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify(raw)}]},groundingMetadata:{webSearchQueries:['Ada faculty'],groundingChunks:[{web:{uri:'https://example.edu/ada',title:'Faculty'}}]}}]};}};
+    return jsonResponse({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify(raw)}]},groundingMetadata:{webSearchQueries:['Ada faculty'],groundingChunks:[{web:{uri:'https://example.edu/ada',title:'Faculty'}}]}}]});
   });
   assert.equal(report.status,'evidence_found');assert.equal(report.sources[0].url,'https://example.edu/ada');assert.equal(sent.init.method,'POST');
 });
@@ -176,4 +177,15 @@ test('dossier deduplication preserves distinct query-identified publications',()
   const credential=normalizeReport({status:'evidence_found',identityMatched:true,credentials:[{title:'Wrong article',url:'https://example.edu/article?id=1'}]},
     {searched:true,sources:[{url:'https://example.edu/article?id=2'}]});
   assert.equal(credential.status,'inconclusive');
+});
+
+test('honorific aliases do not surface unrelated professors or scholarly authors',()=>{
+  const creator={displayName:'Professor Rowan',username:'@ProfessorRowan',profileUrl:'https://www.youtube.com/@ProfessorRowan'};
+  const found={status:'fulfilled',value:{sources:[
+    {title:'Morgan Rowan instructor biography',url:'https://academy.example/instructors/morgan-rowan',excerpt:'Morgan Rowan, widely known as Professor Rowan, teaches mathematics.'},
+    {title:'John Rowan at Law School',url:'https://college.example/faculty/john-rowan',excerpt:'Professor Rowan teaches law.'},
+    {title:'Professor Rowan Whitaker',url:'https://openalex.org/A123',excerpt:'Author candidate',sourceType:'scholarly_index'}
+  ]}};
+  const r=buildDossier(creator,[found,found,found,found]);
+  assert.equal(r.sections[0].sources.length,1);assert.match(r.sections[0].sources[0].title,/Morgan Rowan/);assert.equal(r.sections[0].candidates.length,2);
 });

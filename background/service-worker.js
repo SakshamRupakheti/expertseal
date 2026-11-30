@@ -1,7 +1,10 @@
 import '../lib/identity.js';
 import { research, CACHE_VERSION, CACHE_TTL } from '../lib/verification.js';
+import { localHealth, localResearch, LOCAL_PERMISSION } from '../lib/local-research.js';
+import {createRequestBudget} from '../lib/request-budget.js';
+const requestBudget=createRequestBudget(chrome.storage.local);
 const { normalizeCreator, platformForHost } = globalThis.ExpertSealIdentity;
-const PROVIDERS = ['tavily', 'gemini', 'openai', 'perplexity'];
+const PROVIDERS = ['tavily', 'gemini', 'openai', 'perplexity', 'local'];
 const KEY_FIELDS = ['apiKey', 'apiKeys', 'geminiApiKey', 'openaiApiKey', 'perplexityApiKey'];
 const inFlight = new Map();
 let settingsQueue = Promise.resolve();
@@ -38,9 +41,9 @@ function isSocialPage(sender) {
   try { return sender.id === chrome.runtime.id && Boolean(sender.tab) && new URL(sender.url).protocol === 'https:' && Boolean(platformForHost(new URL(sender.url).hostname)); }
   catch { return false; }
 }
-function cacheKey(creator, provider) {
+function cacheKey(creator, provider, configId='') {
   const identity = creator.profileUrl.includes('/channel/') ? creator.profileUrl : creator.profileUrl.toLowerCase();
-  return `es_v${CACHE_VERSION}_${provider}_${identity}|${encodeURIComponent(JSON.stringify([creator.displayName,creator.context,creator.linkedinUrl,creator.bio]))}`;
+  return `es_v${CACHE_VERSION}_${provider}_${identity}|${encodeURIComponent(JSON.stringify([creator.displayName,creator.context,creator.linkedinUrl,creator.bio,creator.subject,creator.topicHint,configId]))}`;
 }
 async function verify(input, refresh = false) {
   const creator = normalizeCreator(input);
@@ -48,20 +51,30 @@ async function verify(input, refresh = false) {
   const provider = saved.provider;
   const key = saved.keys[provider];
   if (!key) throw new Error('No API key saved. Open ExpertSeal settings and add your own key.');
-  const id = cacheKey(creator, provider);
+  let configId='';
+  if(provider==='local') {
+    if(!await chrome.permissions.contains(LOCAL_PERMISSION)) throw new Error('Enable local companion access in ExpertSeal settings.');
+    configId=(await localHealth(key)).configId;
+  }
+  const id = cacheKey(creator, provider, configId);
   if (!refresh) {
     const cached = (await chrome.storage.local.get(id))[id];
     const age = Date.now() - cached?.timestamp;
-    if (cached?.version === CACHE_VERSION && age >= 0 && age < CACHE_TTL) return { ...cached, cached: true };
+    const ttl=cached?.data?.partial ? 15*60*1000 : CACHE_TTL;
+    if (cached?.version === CACHE_VERSION && age >= 0 && age < ttl) return { ...cached, cached: true };
   }
   if (inFlight.has(id)) return inFlight.get(id);
   if (inFlight.size >= 2) throw new Error('Two creator checks are already running. Wait for one to finish.');
   const epoch = cacheEpoch;
   const task = (async () => {
-    const data = await research(provider, key, creator);
+    await requestBudget.reserve(provider);
+    let data;
+    try {data = provider==='local' ? await localResearch(key,creator,configId) : await research(provider, key, creator);}
+    catch(error){if(error.cooldownUntil)await requestBudget.cooldown(provider,error.cooldownUntil);throw error;}
+    if(data.cooldownUntil)await requestBudget.cooldown(provider,data.cooldownUntil);
     const result = { data, creator, provider, timestamp: Date.now(), version: CACHE_VERSION, cached: false };
     const countWrite = settingsQueue.then(async () => {
-      if (epoch === cacheEpoch && !data.partial) {
+      if (epoch === cacheEpoch) {
         await chrome.storage.local.set({ [id]: result });
         const all = await chrome.storage.local.get(null);
         const reports = Object.entries(all).filter(([k,v])=>k.startsWith('es_v') && Number.isFinite(v?.timestamp)).sort((a,b)=>b[1].timestamp-a[1].timestamp);
@@ -88,7 +101,7 @@ export async function dispatch(message, sender) {
     if (message.creator) {
       const creator = normalizeCreator(message.creator);
       if (social && creator.platform !== platformForHost(new URL(sender.url).hostname)) throw new Error('Creator platform does not match this page.');
-      const params = new URLSearchParams({view:'full',profile:creator.profileUrl,name:creator.displayName});
+      const params = new URLSearchParams({view:'full',profile:creator.profileUrl,name:creator.displayName,subject:creator.subject,topicHint:creator.topicHint});
       await chrome.tabs.create({url:chrome.runtime.getURL('popup/popup.html')+'?'+params});
     } else await chrome.runtime.openOptionsPage();
     return {};
@@ -99,6 +112,8 @@ export async function dispatch(message, sender) {
     return verify(creator, message.refresh === true);
   }
   if (!own) throw new Error('Open the extension settings to perform this action.');
+  if (message.action==='getBudget') return {budget:await requestBudget.status()};
+  if (message.action==='saveBudget') return {budget:await requestBudget.configure(message.limit,message.resume===true)};
   if (message.action === 'getSettings') return { settings: await publicSettings() };
   if (message.action === 'getHistory') {
     const all=await chrome.storage.local.get(null);
